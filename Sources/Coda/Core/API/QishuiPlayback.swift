@@ -44,6 +44,14 @@ extension QishuiMusicAPI {
             // bitrate and could lose to a plain 320k stream.
             let name = quality.lowercased().replacingOccurrences(of: "_", with: "")
             if name.contains("spatial") { return .sky }
+            // A premium gear name on a lossy container is only a label
+            // (hi_res AAC is still AAC): rank it by bitrate so it cannot
+            // outrank a real lossless stream.
+            if AudioQualityCheck.isLossy(format),
+               name.contains("jymaster") || name.contains("hires")
+                || name.contains("jyeffect") || name.contains("lossless") {
+                return AudioQualityCheck.lossyTier(bitrate: bitrate.map(Double.init)) ?? .exhigh
+            }
             if name.contains("jymaster") { return .jymaster }
             if name.contains("hires") { return .hires }
             if name.contains("jyeffect") { return .jyeffect }

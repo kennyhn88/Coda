@@ -806,11 +806,13 @@ enum NeteaseAPI {
 
     /// The playback endpoint can already return the best available resource for
     /// a higher request. Probe intermediate tiers only if they can improve it.
-    /// `alwaysHighest` is the 期望音质 slider's 最高 stop: probe every tier
-    /// from the master down and keep the highest that actually serves.
-    /// Asking for `.jymaster` without it is 母带： master first, downgrading
-    /// only when no master stream exists. `preferAtmos` （优先全景声） puts
-    /// the 沉浸环绕声 tier first, falling back to the expected quality.
+    /// `alwaysHighest` is the 期望音质 slider's 最高 stop: probe the master
+    /// then the basic tiers down and keep the highest that actually serves.
+    /// The effect/atmos tiers are opt-in (selected quality or `preferAtmos`),
+    /// never probed by 最高. Asking for `.jymaster` without it is 母带：
+    /// master first, downgrading only when no master stream exists.
+    /// `preferAtmos` （优先全景声） puts the 沉浸环绕声 tier first, falling
+    /// back to the expected quality.
     static func preferredSongURL(id: Int, quality: AudioQuality, alwaysHighest: Bool,
                                  preferAtmos: Bool = false,
                                  using client: NeteaseClient = .shared) async throws -> SongURLData? {
@@ -826,7 +828,7 @@ enum NeteaseAPI {
         let basic: [AudioQuality] = [.hires, .lossless, .exhigh, .higher, .standard]
         let selectedRank = ranks.firstIndex(of: quality) ?? 0
         var candidates = alwaysHighest
-            ? [.jymaster, .jyeffect, .sky] + basic
+            ? [.jymaster] + basic
             : [quality] + basic.filter { (ranks.firstIndex(of: $0) ?? 0) < selectedRank }
         if preferAtmos {
             candidates.removeAll { $0 == .sky }
@@ -864,6 +866,12 @@ enum NeteaseAPI {
                     bestRank = rank
                 }
             } catch is CancellationError { throw CancellationError() }
+            catch NeteaseAPIError.business(code: -460, message: _)
+                where best != nil && best?.freeTrialInfo == nil {
+                // Rejected on both profiles: keep the downgrade already
+                // served instead of probing more tiers into the rejection.
+                break
+            }
             catch { lastError = error }
         }
         try context.check(ticket)

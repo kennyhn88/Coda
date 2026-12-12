@@ -140,7 +140,7 @@ extension QishuiMusicAPI {
         // Only the modes the user keeps, in their order. Server queue types
         // arrive as "scene_mode_<name>"; the immersion mode's queue type is
         // not known ahead of time, so it is matched by its title instead.
-        let order = ["default", "breakup", "familiar", "emo", "dj", "douyin_roam"]
+        let order = ["default", "breakup", "familiar", "fresh", "emo", "dj", "douyin_roam"]
         let all = QishuiListeningScene.preferences + scenes
         let hasImmersion08 = all.contains { $0.title.contains("沉浸") && $0.title.contains("0.8") }
         func rank(of scene: QishuiListeningScene) -> Int? {
@@ -149,9 +149,9 @@ extension QishuiMusicAPI {
             if let index = order.firstIndex(of: key) { return index }
             if scene.title.contains("沉浸") {
                 // Several immersion speeds arrive; only the 0.8 one is kept.
-                return (!hasImmersion08 || scene.title.contains("0.8")) ? 6 : nil
+                return (!hasImmersion08 || scene.title.contains("0.8")) ? 7 : nil
             }
-            if key == "heal" { return 7 }
+            if key == "heal" { return 8 }
             return nil
         }
         return all
