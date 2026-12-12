@@ -49,7 +49,7 @@ struct BundledSourcesTests {
         let store = CustomSourceStore(fileURL: file, defaults: defaults,
                                       bundledScripts: { Self.fakeBundled })
         #expect(store.sources.count == 15)
-        #expect(store.sources.allSatisfy(\.isEnabled))
+        #expect(store.sources.allSatisfy { $0.isEnabled })
         #expect(store.sources.first?.name == "👖裤佬SVIP音源(二改整合版)")
         #expect(store.sources[10].name == "👖裤佬SVIP音源(二改整合版)·full")
         #expect(store.sources.map(\.name) == Self.fakeBundled.map {
@@ -103,7 +103,7 @@ struct BundledSourcesTests {
         #expect(store.sources.first?.script.contains("mine") == true)
         #expect(store.sources.first?.isEnabled == false)
         #expect(store.sources.filter { $0.name == "Bundled 2" }.count == 1)
-        #expect(store.sources.dropFirst().allSatisfy(\.isEnabled))
+        #expect(store.sources.dropFirst().allSatisfy { $0.isEnabled })
     }
 
     @Test @MainActor func plainStoreDoesNotSeed() {
