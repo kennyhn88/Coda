@@ -99,3 +99,43 @@ jobs:
           name: Coda-macos-unsigned-${{ github.run_number }}
           path: build/Coda-macOS-unsigned.zip
           retention-days: 14
+
+  # Publish both packages to a GitHub Release so builds are downloadable
+  # without digging through Actions artifacts. Tag prefix is build-*
+  # (never v*, which triggers the signed release.yml).
+  publish-release:
+    needs: [build-ios-unsigned, build-macos-unsigned]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="build-$(date +%Y%m%d)-${{ github.run_number }}"
+          IPA=$(find artifacts -name 'Coda-iOS-unsigned.ipa' | head -1)
+          MAC=$(find artifacts -name 'Coda-macOS-unsigned.zip' | head -1)
+          [ -n "$IPA" ] && [ -n "$MAC" ] || { echo "Artifacts missing:" >&2; find artifacts -type f >&2; exit 1; }
+          NOTES=$(cat <<NOTES_EOF
+          Unsigned test build from commit ${{ github.sha }}.
+
+          - Coda-iOS-unsigned.ipa — iPhone/iPad, iOS 16+. Unsigned: sign before installing (AltStore / Sideloadly / TrollStore or a developer account).
+          - Coda-macOS-unsigned.zip — Mac universal (Intel + Apple Silicon), macOS 15+. Ad-hoc signed: first open may need right-click → Open.
+
+          SHA256:
+          $(sha256sum "$IPA" "$MAC" | sed 's|artifacts/[^/]*/||')
+          NOTES_EOF
+          )
+          gh release create "$TAG" "$IPA" "$MAC" \
+            --title "Coda unsigned build $(date +%Y-%m-%d) #${{ github.run_number }}" \
+            --notes "$NOTES" \
+            || gh release upload "$TAG" "$IPA" "$MAC" --clobber
+          echo "Release: https://github.com/${{ github.repository }}/releases/tag/$TAG"
