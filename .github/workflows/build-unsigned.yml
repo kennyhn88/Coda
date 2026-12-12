@@ -25,6 +25,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Unpack player skin assets
+        run: bash Scripts/unpack-skin-assets.sh
+
       - name: Check pinned Xcode
         run: |
           [ -d "$DEVELOPER_DIR" ] || { echo "Pinned Xcode not on this runner: $DEVELOPER_DIR" >&2; exit 1; }
@@ -67,6 +70,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+
+      - name: Unpack player skin assets
+        run: bash Scripts/unpack-skin-assets.sh
 
       - name: Check pinned Xcode
         run: |
