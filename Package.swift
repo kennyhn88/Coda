@@ -44,17 +44,22 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.9.5"),
+        // Tencent libpag (Apache-2.0) for native PAG skin playback
+        // (Linn LP12). iOS-only binary target; linked only on iOS so
+        // the Mac build is unaffected.
+        .package(url: "https://github.com/libpag/pag-ios.git", exact: "4.5.106"),
     ],
     targets: [
         .target(
             name: "CodaCore",
             dependencies: [
                 .product(name: "Sparkle", package: "Sparkle", condition: .when(platforms: [.macOS])),
+                .product(name: "libpag", package: "pag-ios", condition: .when(platforms: [.iOS])),
                 .target(name: "CodaObjC", condition: .when(platforms: [.macOS])),
             ],
             path: "Sources/Coda",
             exclude: ["Resources"],
-            resources: [.copy("Features/Home/QishuiModeIcons"), .copy("Core/API/QishuiVerificationAssets"), .copy("Core/Player/Unblock/CustomSource/BundledSources")],
+            resources: [.copy("Features/Home/QishuiModeIcons"), .copy("Core/API/QishuiVerificationAssets"), .copy("Core/Player/Unblock/CustomSource/BundledSources"), .copy("Features/Player/SkinAssets")],
             swiftSettings: [
                 .swiftLanguageMode(.v5),
             ]

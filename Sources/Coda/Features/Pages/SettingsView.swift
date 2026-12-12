@@ -12,6 +12,9 @@ struct SettingsView: View {
     @StateObject private var customSourcesPresentation = CustomSourcesPresentation()
     @StateObject private var fileImporter = FilePicker()
     #if os(iOS)
+    @AppStorage(PlayerSkin.storageKey) private var playerSkinRaw = PlayerSkin.default.rawValue
+    #endif
+    #if os(iOS)
     /// Edit mode for the whole Form; only the custom-source section turns it on, to reorder.
     @State private var editMode: EditMode = .inactive
     #endif
@@ -69,6 +72,11 @@ struct SettingsView: View {
                     Picker("主题", selection: $settings.appearance) {
                         ForEach(AppAppearance.allCases) { appearance in
                             Text(appearance.displayName).tag(appearance)
+                        }
+                    }
+                    Picker("播放器皮肤", selection: $playerSkinRaw) {
+                        ForEach(PlayerSkin.allCases) { skin in
+                            Text(skin.displayName).tag(skin.rawValue)
                         }
                     }
                     Toggle(isOn: $settings.keepNowPlayingAwake) {

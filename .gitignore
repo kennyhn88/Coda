@@ -44,3 +44,6 @@ site/assets/screenshots/mac/frame.png
 
 # Local env-gated probe tests (PROBE_AUDIO), not part of the suite
 Tests/**/ZZProbe*Tests.swift
+
+# Unpacked by Scripts/unpack-skin-assets.sh from SkinAssets.zip
+Sources/Coda/Features/Player/SkinAssets/
