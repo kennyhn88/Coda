@@ -337,7 +337,7 @@ private func includedArtists() -> [[String: Any]] {
                          content("pl.a", "playlists", "歌单甲"),
                          songItem(5),
                          content("88", "albums", "专辑乙")]]]],
-                ]]]]]]]]]
+                ]]]]]]]]]]
         let editorial = AppleMusicCatalog.parseEditorial(root, storefront: "cn")
         #expect(editorial.heroPlaylists.map(\.name) == ["头条"])
         #expect(editorial.shelves.first?.playlists.map(\.name) == ["歌单甲"])
