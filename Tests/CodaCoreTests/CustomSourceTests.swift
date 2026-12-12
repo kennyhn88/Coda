@@ -294,9 +294,9 @@ struct CustomSourceTests {
             CustomSource(id: "x", name: "x", summary: "", version: version, author: author, homepage: "",
                          script: "", sourceURL: nil, isEnabled: true, importedAt: Date(), capabilities: nil)
         }
-        #expect(CustomSourcesSection.detail(source("5")) == "v5")
-        #expect(CustomSourcesSection.detail(source("v5", "w")) == "v5 · w")
-        #expect(CustomSourcesSection.detail(source("V3.0.0")) == "V3.0.0")
-        #expect(CustomSourcesSection.detail(source("")) == nil)
+        #expect(CustomSourcesPage.detail(source("5")) == "v5")
+        #expect(CustomSourcesPage.detail(source("v5", "w")) == "v5 · w")
+        #expect(CustomSourcesPage.detail(source("V3.0.0")) == "V3.0.0")
+        #expect(CustomSourcesPage.detail(source("")) == nil)
     }
 }
