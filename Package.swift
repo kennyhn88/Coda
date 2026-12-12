@@ -54,7 +54,7 @@ let package = Package(
             ],
             path: "Sources/Coda",
             exclude: ["Resources"],
-            resources: [.copy("Features/Home/QishuiModeIcons"), .copy("Core/API/QishuiVerificationAssets")],
+            resources: [.copy("Features/Home/QishuiModeIcons"), .copy("Core/API/QishuiVerificationAssets"), .copy("Core/Player/Unblock/CustomSource/BundledSources")],
             swiftSettings: [
                 .swiftLanguageMode(.v5),
             ]
