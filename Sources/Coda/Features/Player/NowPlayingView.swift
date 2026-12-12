@@ -51,6 +51,12 @@ struct NowPlayingView: View {
     #endif
 
     @Environment(\.accessibilityReduceMotion) private var reducePlayerMotion
+    @Environment(\.scenePhase) private var scenePhase
+    /// Apple Music artwork for the playing track (motion preferred);
+    /// resolves asynchronously over the provider cover.
+    @StateObject private var appleArtwork = AppleArtworkStore()
+    @State private var appleStillArtwork = CachedImageState()
+    @State private var appleStillColors: ArtworkColors = .fallback
     @ScaledMetric(relativeTo: .title3) private var iPadMetadataHeight: CGFloat = 56
     #if os(iOS)
     // Restore the last explicit lyric/artwork choice across presentations and launches.
@@ -142,6 +148,13 @@ struct NowPlayingView: View {
             iPadComments = iPadPanel == .comments
                 ? player.currentTrack.map { SongCommentsStore(trackID: $0.id) } : nil
         }
+        .onAppear { appleArtwork.update(track: player.currentTrack) }
+        .onChange(of: appleArtworkTrackKey) { _ in
+            appleArtwork.update(track: player.currentTrack)
+        }
+        .task(id: appleStillURL) {
+            await loadAppleStillArtwork()
+        }
         #if os(macOS)
         .onExitCommand {
             close()
@@ -183,23 +196,90 @@ struct NowPlayingView: View {
     // MARK: - Backdrop
 
     private var artworkImage: PlatformImage? {
+        if let appleStill = appleStillArtwork.image(for: appleStillURL) {
+            return appleStill
+        }
         #if os(macOS)
-        artworkStore.artwork
+        return artworkStore.artwork
         #else
-        loadedArtwork.image(for: currentArtworkURL)
+        return loadedArtwork.image(for: currentArtworkURL)
         #endif
     }
 
     private var colors: ArtworkColors {
+        if appleStillArtwork.image(for: appleStillURL) != nil {
+            return appleStillColors
+        }
         #if os(macOS)
-        artworkStore.colors
+        return artworkStore.colors
         #else
-        artworkImage == nil ? .fallback : loadedArtworkColors
+        return artworkImage == nil ? .fallback : loadedArtworkColors
         #endif
     }
 
+    // MARK: - Apple Music artwork
+
+    private var appleArtworkTrackKey: String? {
+        player.currentTrack.map { AppleArtworkStore.key(for: $0) }
+    }
+
+    /// Resolved artwork for the track actually playing; a result keyed to
+    /// a previous track never paints over the new one.
+    private var appleArtworkResult: AppleArtworkResult? {
+        guard appleArtwork.currentKey == appleArtworkTrackKey else { return nil }
+        return appleArtwork.current
+    }
+
+    private var appleArtworkDisplay: AppleArtworkResult.Display {
+        appleArtworkResult?.display(reduceMotion: reducePlayerMotion) ?? .provider
+    }
+
+    /// Still to load under (or instead of) motion: Apple's cover, or the
+    /// motion poster frame when that is all Apple gave us.
+    private var appleStillURL: URL? {
+        switch appleArtworkDisplay {
+        case .motion(_, let poster): return poster
+        case .still(let url): return url
+        case .provider: return nil
+        }
+    }
+
+    private var motionArtworkURL: URL? {
+        if case .motion(let video, _) = appleArtworkDisplay { return video }
+        return nil
+    }
+
+    /// Motion runs only while the player is on screen, the song is
+    /// playing and the scene is foregrounded — same policy as Android.
+    private var motionArtworkActive: Bool {
+        player.isPlaying && player.showNowPlaying && scenePhase != .background
+            && !reducePlayerMotion
+    }
+
+    private func loadAppleStillArtwork() async {
+        guard let url = appleStillURL else {
+            appleStillArtwork = CachedImageState()
+            appleStillColors = .fallback
+            return
+        }
+        appleStillArtwork = CachedImageState(url: url)
+        let image = await ImageCache.shared.image(for: url) { preview in
+            applyAppleStill(preview, for: url)
+        }
+        if let image { applyAppleStill(image, for: url) }
+    }
+
+    private func applyAppleStill(_ image: PlatformImage, for url: URL) {
+        guard !Task.isCancelled, appleStillURL == url else { return }
+        appleStillArtwork.finish(image, for: url)
+        appleStillColors = ArtworkPalette.extract(from: image, cacheKey: url.absoluteString)
+    }
+
     private var backdrop: some View {
-        NowPlayingFluidBackground(artwork: artworkImage, artworkKey: player.currentTrack?.album.picUrl,
+        NowPlayingFluidBackground(artwork: artworkImage,
+                                  artworkKey: appleStillArtwork.image(for: appleStillURL) != nil
+                                      ? appleStillURL?.absoluteString
+                                      : player.currentTrack?.album.picUrl,
                                   colors: colors, playing: player.isPlaying)
             .environment(\.colorScheme, backgroundColorScheme)
     }
@@ -315,7 +395,9 @@ struct NowPlayingView: View {
             #if os(iOS)
             portraitArtworkLink(size: 72, expanded: false)
             #else
-            artworkView(size: 72, cornerRadius: 12)
+            artworkView(size: 72, cornerRadius: 12,
+                        tapAction: { toggleCompactArtwork(expanded: false) },
+                        tapLabel: "显示大封面")
             #endif
             NowPlayingTrackInfoRow(
                 onOpenDestination: openTrackDestination,
@@ -595,7 +677,10 @@ struct NowPlayingView: View {
             let frame = expanded ? portraitArtworkPageFrame : CGRect(x: headerLeading, y: 0, width: 72, height: 72)
             let pausedInset = expanded && !player.isPlaying ? frame.width * (1 - 0.74) / 2 : 0
             let displayedFrame = frame.insetBy(dx: pausedInset, dy: pausedInset)
-            NowPlayingPortraitArtwork(image: artworkImage, isArtworkPage: expanded, isPlaying: player.isPlaying)
+            NowPlayingPortraitArtwork(image: artworkImage, isArtworkPage: expanded,
+                                      isPlaying: player.isPlaying,
+                                      motionURL: motionArtworkURL,
+                                      motionActive: motionArtworkActive)
                 .frame(width: displayedFrame.width, height: displayedFrame.height)
                 .position(x: displayedFrame.midX, y: displayedFrame.midY)
                 .animation(PortraitPageMotion.artwork(reduced: reducePlayerMotion), value: expanded)
@@ -606,24 +691,39 @@ struct NowPlayingView: View {
         }
     }
 
+    /// Tapping the big cover enters lyrics mode; tapping the small header
+    /// cover returns to the big cover (leaving queue/comments/playlist
+    /// panels too). The album itself stays reachable from the track info
+    /// row. The shared artwork overlay animates the size change.
     @ViewBuilder
     private func portraitArtworkLink(size: CGFloat, expanded: Bool) -> some View {
-        if let album = player.currentTrack?.album, album.id != 0 {
-            Button {
-                openTrackDestination(.album(album.id))
-            } label: {
-                Color.clear
-                    .frame(width: size, height: size)
-                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .noFocusRing()
-            .accessibilityLabel("打开专辑：\(album.name)")
-            .accessibilityIdentifier(expanded ? "portraitLargeArtwork" : "portraitSmallArtwork")
+        Button {
+            togglePortraitArtwork(expanded: expanded)
+        } label: {
+            Color.clear
+                .frame(width: size, height: size)
+                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .noFocusRing()
+        .accessibilityLabel(expanded ? "显示歌词" : "显示大封面")
+        .accessibilityIdentifier(expanded ? "portraitLargeArtwork" : "portraitSmallArtwork")
+    }
+
+    private func togglePortraitArtwork(expanded: Bool) {
+        // Only the resident page layers animate; keep the layout animation
+        // out of the lyric glyphs, as the utility-bar toggle does.
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            portraitControlsCollapsed = false
+        }
+        if expanded {
+            showsSingleColumnLyrics = true
         } else {
-            Color.clear.frame(width: size, height: size)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            showsSingleColumnLyrics = false
+            playlistTrack = nil
+            iPadPanel = .lyrics
         }
     }
 
@@ -1165,6 +1265,22 @@ struct NowPlayingView: View {
         iPadRegularLayout(size: size)
     }
 
+    #if os(macOS)
+    /// Compact (single-column) Mac player: tap the big cover for lyrics,
+    /// tap the small header cover to come back — same as iOS portrait.
+    private func toggleCompactArtwork(expanded: Bool) {
+        withAnimation(reducePlayerMotion ? nil : .spring(response: 0.45, dampingFraction: 0.86)) {
+            if expanded {
+                showLyricsOnMobile = true
+            } else {
+                showLyricsOnMobile = false
+                playlistTrack = nil
+                iPadPanel = .lyrics
+            }
+        }
+    }
+    #endif
+
     private func compactLayout(size: CGSize) -> some View {
         let width = max(0, min(size.width - 64, 420))
         let artworkDim = max(0, min(width, size.height - 420))
@@ -1177,7 +1293,9 @@ struct NowPlayingView: View {
                     .environment(\.nowPlayingFlushPanelEdges, true)
                     .frame(maxHeight: .infinity)
             } else {
-                artworkView(size: artworkDim)
+                artworkView(size: artworkDim,
+                            tapAction: { toggleCompactArtwork(expanded: true) },
+                            tapLabel: "显示歌词")
                     .frame(maxHeight: .infinity)
             }
             if !showsContentPanel {
@@ -1206,16 +1324,20 @@ struct NowPlayingView: View {
     // MARK: - Views
 
     private func artworkView(size: CGFloat, cornerRadius: CGFloat? = nil,
-                             swipesTracks: Bool = false) -> some View {
+                             swipesTracks: Bool = false,
+                             tapAction: (() -> Void)? = nil,
+                             tapLabel: String? = nil) -> some View {
         Group {
             #if os(iOS)
             if swipesTracks, player.currentTrack != nil {
                 swipeableArtwork(size: size, cornerRadius: cornerRadius)
             } else {
-                tappableArtwork(size: size, cornerRadius: cornerRadius)
+                tappableArtwork(size: size, cornerRadius: cornerRadius,
+                                tapAction: tapAction, tapLabel: tapLabel)
             }
             #else
-            tappableArtwork(size: size, cornerRadius: cornerRadius)
+            tappableArtwork(size: size, cornerRadius: cornerRadius,
+                            tapAction: tapAction, tapLabel: tapLabel)
             #endif
         }
     }
@@ -1242,10 +1364,21 @@ struct NowPlayingView: View {
     }
     #endif
 
+    /// Default tap opens the album; single-column layouts pass their own
+    /// action to toggle between big cover and lyrics instead.
     @ViewBuilder
-    private func tappableArtwork(size: CGFloat, cornerRadius: CGFloat?) -> some View {
+    private func tappableArtwork(size: CGFloat, cornerRadius: CGFloat?,
+                                 tapAction: (() -> Void)? = nil,
+                                 tapLabel: String? = nil) -> some View {
         Group {
-            if let album = player.currentTrack?.album, album.id != 0, !album.name.isEmpty {
+            if let tapAction {
+                Button(action: tapAction) {
+                    artworkSurface(size: size, cornerRadius: cornerRadius)
+                }
+                .buttonStyle(.plain)
+                .noFocusRing()
+                .accessibilityLabel(tapLabel ?? "专辑封面")
+            } else if let album = player.currentTrack?.album, album.id != 0, !album.name.isEmpty {
                 Button {
                     openTrackDestination(.album(album.id))
                 } label: {
@@ -1273,6 +1406,10 @@ struct NowPlayingView: View {
                 Image(platformImage: artworkImage)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
+                    .transition(.opacity)
+            }
+            if let motionArtworkURL {
+                MotionArtworkView(url: motionArtworkURL, isActive: motionArtworkActive)
                     .transition(.opacity)
             }
         }

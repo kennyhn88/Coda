@@ -11,6 +11,10 @@ struct NowPlayingPortraitArtwork: View {
     let image: PlatformImage?
     let isArtworkPage: Bool
     let isPlaying: Bool
+    /// Apple Music motion artwork; keeps playing across the big/small
+    /// cover toggle because this one view travels between both frames.
+    var motionURL: URL? = nil
+    var motionActive: Bool = false
 
     @State private var bounceScale: CGFloat = 1
 
@@ -28,6 +32,9 @@ struct NowPlayingPortraitArtwork: View {
                 Image(platformImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
+            }
+            if let motionURL {
+                MotionArtworkView(url: motionURL, isActive: motionActive)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
