@@ -29,6 +29,7 @@ final class AccountStore: ObservableObject {
         case .qishui: return QishuiMusicAPI.shared.isLoggedIn
         case .bodian: return BodianMusicAPI.shared.isLoggedIn
         case .kugou: return KugouMusicAuth.shared.isLoggedIn
+        case .appleMusic: return false
         }
     }
     var authenticatedAccountID: Int? {
@@ -43,6 +44,7 @@ final class AccountStore: ObservableObject {
         case .qishui: return QishuiMusicAPI.shared.userID
         case .bodian: return BodianMusicAPI.shared.userID
         case .kugou: return KugouMusicAuth.shared.userId
+        case .appleMusic: return ""
         }
     }
     var offlineScope: String? {
@@ -342,7 +344,8 @@ final class AccountStore: ObservableObject {
         if provider != .netease {
             if provider == .qishui { try QishuiMusicAPI.shared.logout() }
             else if provider == .bodian { try BodianMusicAPI.shared.logout() }
-            else if provider == .qq { QQMusicAuth.shared.logout() } else { KugouMusicAuth.shared.logout() }
+            else if provider == .qq { QQMusicAuth.shared.logout() }
+            else if provider == .kugou { KugouMusicAuth.shared.logout() }
             MusicProviderContext.shared.activate(provider)
             await changeProvider(provider)
             return
@@ -428,6 +431,7 @@ final class AccountStore: ObservableObject {
         case .bodian: (userID, nickname, avatar) = (BodianMusicAPI.shared.userID, BodianMusicAPI.shared.nickname, BodianMusicAPI.shared.avatarURL)
         case .qq: (userID, nickname, avatar) = (QQMusicAuth.shared.uin, QQMusicAuth.shared.nickname, QQMusicAuth.shared.exportedCredentials["logo"])
         case .kugou, .netease: (userID, nickname, avatar) = (KugouMusicAuth.shared.userId, KugouMusicAuth.shared.nickname, KugouMusicAuth.shared.avatarURL?.absoluteString)
+        case .appleMusic: (userID, nickname, avatar) = ("", "Apple Music", nil)
         }
         let vip = provider == .kugou ? KugouMusicAuth.shared.vipType : 0
         let id = PlatformMusicAPI.identifier(provider: provider, kind: "account", value: userID)
