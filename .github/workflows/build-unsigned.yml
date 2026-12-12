@@ -1,6 +1,6 @@
-name: Build unsigned IPA
+name: Build unsigned IPA + Mac app
 
-# Manual unsigned iOS build for sideload testing (sign before installing,
+# Manual unsigned iOS + macOS builds for testing (sign the IPA before installing,
 # e.g. AltStore / Sideloadly / TrollStore or a developer account).
 # CI (ci.yml) stays verification-only and produces no installable package.
 
@@ -60,4 +60,42 @@ jobs:
         with:
           name: Coda-ios-unsigned-${{ github.run_number }}
           path: build/Coda-iOS-unsigned.ipa
+          retention-days: 14
+
+  build-macos-unsigned:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check pinned Xcode
+        run: |
+          [ -d "$DEVELOPER_DIR" ] || { echo "Pinned Xcode not on this runner: $DEVELOPER_DIR" >&2; exit 1; }
+          xcodebuild -version
+          swift --version
+
+      # Same invocation as ci.yml / release.yml, minus signing / notarization:
+      # the script's own ad-hoc signature is all an unsigned build gets.
+      # Invoke via bash: the executable bit is not preserved by every
+      # upload path.
+      - name: Build Mac app (universal, unsigned)
+        run: |
+          ARCHES="arm64 x86_64" \
+            bash Scripts/build-app.sh release
+
+      - name: Package Mac app
+        run: |
+          APP=".build/app/Coda.app"
+          [ -d "$APP" ] || { echo "Built app not found: $APP" >&2; find .build/app -maxdepth 2 -name '*.app' >&2; exit 1; }
+          rm -f build/Coda-macOS-unsigned.zip
+          mkdir -p build
+          ditto -c -k --keepParent "$APP" build/Coda-macOS-unsigned.zip
+          ls -lh build/Coda-macOS-unsigned.zip
+          shasum -a 256 build/Coda-macOS-unsigned.zip
+
+      - name: Upload Mac app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Coda-macos-unsigned-${{ github.run_number }}
+          path: build/Coda-macOS-unsigned.zip
           retention-days: 14
