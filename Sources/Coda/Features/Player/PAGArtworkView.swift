@@ -24,8 +24,8 @@ struct PAGArtworkView: UIViewRepresentable {
         let view = PAGView()
         view.isUserInteractionEnabled = false
         view.backgroundColor = .clear
-        view.repeatCount = 0 // repeat forever, as Android
-        view.scaleMode = scaleMode
+        view.setRepeatCount(0) // repeat forever, as Android
+        view.setScaleMode(scaleMode)
         return view
     }
 
@@ -48,7 +48,7 @@ struct PAGArtworkView: UIViewRepresentable {
                 loadedPath = relativePath
                 injectedCoverID = nil
                 pagFile = SkinAssets.url(for: relativePath)
-                    .flatMap { PAGFile.Load($0.path) }
+                    .flatMap { PAGFile.load($0.path) }
                 if let pagFile {
                     view.setComposition(pagFile)
                 }
@@ -60,15 +60,15 @@ struct PAGArtworkView: UIViewRepresentable {
                     // Android centre-crops the cover to 300px before
                     // injecting; the PAG image layer scale mode does
                     // the equivalent fill here.
-                    if let pagImage = PAGImage.FromCGImage(cgImage) {
+                    if let pagImage = PAGImage.fromCGImage(cgImage) {
                         pagFile.replaceImage(0, data: pagImage)
                         _ = view.flush()
                     }
                 }
             }
             if isPlaying {
-                if !view.isPlaying { view.play() }
-            } else if view.isPlaying {
+                if !view.isPlaying() { view.play() }
+            } else if view.isPlaying() {
                 view.pause()
             }
         }

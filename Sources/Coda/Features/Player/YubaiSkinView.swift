@@ -54,8 +54,10 @@ struct YubaiSkinView: View {
             let drawH = 1624 * scale
             let ox = (w - drawW) * 0.5
             // oy = 0: top-anchored.
-            func mapX(_ nx: CGFloat) -> CGFloat { ox + nx * drawW }
-            func mapY(_ ny: CGFloat) -> CGFloat { ny * drawH }
+            // ViewBuilder closures reject nested function declarations;
+            // closures assigned to lets are equivalent here.
+            let mapX: (CGFloat) -> CGFloat = { ox + $0 * drawW }
+            let mapY: (CGFloat) -> CGFloat = { $0 * drawH }
 
             // Tilted sleeve quadrilateral (p0 top-left, p1 top-right,
             // p2 bottom-right, p3 bottom-left).

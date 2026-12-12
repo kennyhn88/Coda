@@ -1,4 +1,5 @@
 #if os(iOS)
+import libpag
 import SwiftUI
 
 /// Linn LP12 skin (QQ Music ID 5867668), ported from Android MeiloX

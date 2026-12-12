@@ -162,7 +162,13 @@ import Testing
                                           LyricLine(id: 1, time: 0.3, text: "第二句")])
         let cursor = LyricsCursor()
         cursor.synchronize(lyrics: parsed, at: 0, playing: true)
-        try await Task.sleep(for: .milliseconds(100))
+        // The transition is scheduled for +30 ms on the main actor; a
+        // fixed 100 ms sleep races it on a loaded CI runner (both timers
+        // overdue, wake order not guaranteed). Wait for the scheduled
+        // transition itself, bounded, instead of assuming the sleep.
+        for _ in 0..<200 where cursor.activeIndex == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         #expect(cursor.activeIndex == 0)
         cursor.synchronize(lyrics: parsed, at: 0.1, playing: false)
         try await Task.sleep(for: .milliseconds(250))
