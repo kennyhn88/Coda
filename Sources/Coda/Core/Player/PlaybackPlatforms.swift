@@ -32,7 +32,11 @@ final class PlaybackPlatforms: ObservableObject {
     /// Platforms playback may prefer on its own: only those the user browses,
     /// so starting a song does not search every platform.
     private func preferredProviders(for track: Track) -> [MusicProvider] {
-        AggregateMode.shared.browsingProviders.filter { $0 == track.provider || $0.supports(.searchSongs) }
+        // Never auto-switch TO a catalog-only platform: it has no stream of
+        // its own, so moving there cannot improve playback.
+        AggregateMode.shared.browsingProviders.filter {
+            $0 == track.provider || ($0.supports(.searchSongs) && !$0.isCatalogOnly)
+        }
     }
 
     /// How long playback waits for the ranked platforms before using the song's own.

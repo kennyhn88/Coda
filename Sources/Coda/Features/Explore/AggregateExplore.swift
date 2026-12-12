@@ -4,7 +4,7 @@ import Foundation
 /// Where one platform keeps one kind of playlist.
 enum ExploreFeed: Hashable {
     case recommended, highQuality
-    case netease(String), qq(Int), kugou(KugouMusicAPI.PlaylistSort), bodian(Int)
+    case netease(String), qq(Int), kugou(KugouMusicAPI.PlaylistSort), bodian(Int), appleMusic(String)
 }
 
 /// One kind of playlist, gathered from every platform that offers it.
@@ -30,7 +30,8 @@ struct ExploreCategory: Identifiable, Equatable {
     ]
 
     /// `qqCategories` come from the server; they join existing shelves or follow them.
-    static func all(of providers: [MusicProvider], qqCategories: [QQMusicCatalogOption] = []) -> [ExploreCategory] {
+    static func all(of providers: [MusicProvider], qqCategories: [QQMusicCatalogOption] = [],
+                    appleCategories: [AppleMusicExploreCategory] = []) -> [ExploreCategory] {
         var result: [ExploreCategory] = []
         func add(_ title: String, _ provider: MusicProvider, _ feed: ExploreFeed) {
             let title = aliases[title] ?? title
@@ -69,6 +70,9 @@ struct ExploreCategory: Identifiable, Equatable {
         if providers.contains(.qq) {
             for category in qqCategories { add(category.name, .qq, .qq(category.id)) }
         }
+        if providers.contains(.appleMusic) {
+            for category in appleCategories { add(category.title, .appleMusic, .appleMusic(category.id)) }
+        }
         return result.map { category in
             var category = category
             category.sources.sort { order(of: $0.provider, in: providers) < order(of: $1.provider, in: providers) }
@@ -86,7 +90,9 @@ struct ExploreCategory: Identifiable, Equatable {
 final class ExploreCatalog: ObservableObject {
     static let shared = ExploreCatalog()
     @Published private var qqCategories: [QQMusicCatalogOption] = []
+    @Published private var appleCategories: [AppleMusicExploreCategory] = []
     private let gate = PanelRefreshGate()
+    private let appleGate = PanelRefreshGate()
 
     /// Guests browse the platform they chose.
     static var providers: [MusicProvider] {
@@ -95,18 +101,35 @@ final class ExploreCatalog: ObservableObject {
         return AccountStore.shared.hasAuthCookie ? [] : [AccountStore.shared.provider]
     }
 
-    var categories: [ExploreCategory] { ExploreCategory.all(of: Self.providers, qqCategories: qqCategories) }
+    var categories: [ExploreCategory] {
+        ExploreCategory.all(of: Self.providers, qqCategories: qqCategories, appleCategories: appleCategories)
+    }
 
     func category(titled title: String) -> ExploreCategory? { categories.first { $0.title == title } }
 
     /// Without the answer QQ still takes part in 「推荐歌单」; the next visit asks again.
     func load() async {
-        guard Self.providers.contains(.qq), let ticket = gate.begin(key: "qq", lifetime: 3600) else { return }
-        await Task {
-            let fresh = try? await MusicProviderContext.scope(.qq) { try await QQMusicAPI.shared.playlistCategories() }
-            if let fresh, gate.accepts(ticket), fresh.map(\.id) != qqCategories.map(\.id) { qqCategories = fresh }
-            gate.finish(ticket, success: fresh != nil)
-        }.value
+        if Self.providers.contains(.qq), let ticket = gate.begin(key: "qq", lifetime: 3600) {
+            await Task {
+                let fresh = try? await MusicProviderContext.scope(.qq) { try await QQMusicAPI.shared.playlistCategories() }
+                if let fresh, gate.accepts(ticket), fresh.map(\.id) != qqCategories.map(\.id) { qqCategories = fresh }
+                gate.finish(ticket, success: fresh != nil)
+            }.value
+        }
+        // Apple Music genres and editorial rooms arrive the same way.
+        let storefront = AppleMusicAPI.shared.storefront
+        if Self.providers.contains(.appleMusic),
+           let ticket = appleGate.begin(key: "appleMusic:\(storefront)", lifetime: 3600) {
+            await Task {
+                let fresh = try? await MusicProviderContext.scope(.appleMusic) {
+                    try await PlatformMusicAPI.shared.appleExploreCategories()
+                }
+                if let fresh, appleGate.accepts(ticket), fresh.map(\.id) != appleCategories.map(\.id) {
+                    appleCategories = fresh
+                }
+                appleGate.finish(ticket, success: fresh != nil)
+            }.value
+        }
     }
 }
 
@@ -282,6 +305,9 @@ final class ExploreCategoryModel: ObservableObject {
             case .bodian(let id):
                 let page = try await api.bodianCategoryPlaylists(id: id, limit: size, offset: cursor.offset)
                 return .init(playlists: page.playlists, next: page.hasMore ? next : nil)
+            case .appleMusic(let id):
+                let page = try await api.appleCategoryContent(id: id, limit: size, offset: cursor.offset)
+                return .init(playlists: page.playlists, next: page.hasMore && !page.playlists.isEmpty ? next : nil)
             }
         }
     }

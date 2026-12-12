@@ -86,6 +86,19 @@ struct PlaybackResolutionTests {
         ])
     }
 
+    @MainActor @Test func catalogOnlyTracksHaveNoOfficialStream() async throws {
+        let song = ProviderSong(id: 101, name: "歌", artists: "甲", album: "专辑", coverURL: nil,
+                                duration: 200, source: .appleMusic,
+                                appleMusic: AppleMusicTrackReference(catalogID: "101", storefront: "cn",
+                                                                     isrc: "ABC123"))
+        let track = try PlatformMusicAPI.shared.register(song)
+        let official = await PlaybackSourceResolver.official(track)
+        #expect(official.data == nil)
+        #expect(official.error as? AppleMusicError == .noOfficialStream)
+        #expect(UnblockQuery(track: track).isrc == "ABC123")
+        #expect(UnblockQuery(track: track).origin == .appleMusic)
+    }
+
     @Test func kugouRefusalsAreReadFromTheResponse() {
         #expect(KugouPlaybackError.from(["error_code": 20018], signedIn: true) == .loginExpired)
         #expect(KugouPlaybackError.from(["status": 2, "fail_process": ["pkg", "vip"]], signedIn: true) == .needsMembership)

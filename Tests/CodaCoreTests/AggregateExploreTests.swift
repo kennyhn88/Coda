@@ -28,6 +28,11 @@ import Testing
         #expect(providers("KTV热歌") == [.qq])
         #expect(providers("国语") == nil)
         #expect(ExploreCategory.all(of: []).isEmpty)
+        let apple = ExploreCategory.all(of: [.appleMusic], appleCategories: [
+            .init(id: "34", title: "流行"), .init(id: "room:abc", title: "精选房间"),
+        ])
+        #expect(apple.map(\.title) == ["推荐歌单", "流行", "精选房间"])
+        #expect(apple.last?.sources.first?.feed == .appleMusic("room:abc"))
     }
 
     @Test func platformsTakeTurnsAndLaterPagesKeepEarlierCards() async throws {

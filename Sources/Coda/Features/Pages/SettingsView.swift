@@ -46,6 +46,17 @@ struct SettingsView: View {
         Form {
             Group {
                 MusicAccountsSection(presentation: accountsPresentation)
+
+                Section("Apple Music") {
+                    Picker("商店地区", selection: $settings.appleMusicStorefront) {
+                        ForEach(AppleMusicAPI.supportedStorefronts, id: \.self) { code in
+                            Text("\(AppleMusicAPI.storefrontLabel(code))（\(code.uppercased())）").tag(code)
+                        }
+                    }
+                    Text("目录、搜索与发现按所选地区商店显示，无需登录；播放通过其他音源解析。")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(.secondary)
+                }
                 #if os(macOS)
 
                 AutoMixSettingsSection()

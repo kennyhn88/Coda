@@ -45,6 +45,25 @@ struct MusicServiceCatalogTests {
         #expect(tracks.map(\.id) == [-123])
     }
 
+    @Test func appleMusicIsCatalogOnly() {
+        #expect(MusicProvider.appleMusic.isCatalogOnly)
+        for feature: MusicServiceFeature in [.recommendedPlaylists, .recommendedSongs, .newAlbums,
+                                             .toplists, .toplistSongs, .playlistDetail, .songDetails,
+                                             .searchSongs, .searchArtists, .searchAlbums, .searchPlaylists,
+                                             .albumDetail, .artistDetail, .artistAlbums, .lyrics] {
+            #expect(MusicProvider.appleMusic.supports(feature))
+        }
+        for feature: MusicServiceFeature in [.login, .profile, .dailySongs, .personalFM, .userPlaylists,
+                                             .likedSongs, .favoriteChanges, .playback, .audioQualities,
+                                             .searchSuggestions, .playlistCreation, .cloud] {
+            #expect(!MusicProvider.appleMusic.supports(feature))
+        }
+        #expect(MusicProvider.appleMusic.homeModules
+                == [.discovery(.playlists), .discovery(.trending), .discovery(.newSongs), .albums])
+        #expect(MusicProvider.appleMusic.homeDiscoverySlots == [.playlists, .trending, .newSongs])
+        #expect(!AccountStore.hasSession(.appleMusic))
+    }
+
     @Test func kugouRetainsItsSupportedRadioAndWritableFavorites() {
         #expect(MusicProvider.kugou.supports(.personalFM))
         #expect(MusicProvider.kugou.supports(.likedSongs))

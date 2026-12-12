@@ -102,6 +102,7 @@ enum PlaybackSourceResolver {
 
     /// Asks the track's own platform.
     static func official(_ track: Track) async -> Official {
+        if track.provider.isCatalogOnly { return Official(error: AppleMusicError.noOfficialStream) }
         let settings = SettingsManager.shared
         // Qishui follows its own gear from the player sheet （自动 = 极高）,
         // not the unified expected-quality preference.
@@ -141,6 +142,25 @@ enum PlaybackSourceResolver {
         let settings = SettingsManager.shared
         let preference = settings.sourcePreference
         let isQishui = track.platformSong?.source == .qishui
+
+        // Catalog-only tracks (Apple Music) have no official stream to ask
+        // for, in any mode: imported LX sources always get their chance,
+        // and other platforms' official streams still respect the
+        // cross-platform fallback switch (第三方 stays imported-only).
+        if track.provider.isCatalogOnly {
+            var failure = PlaybackFailure(platform: platformName(track), official: nil)
+            let replacement = await importedThenPlatforms(
+                track, excluding: excluded, purpose: purpose,
+                includeImported: true,
+                includePlatforms: preference != .thirdParty && settings.crossPlatformFallback)
+            failure.sources = replacement.failures
+            if let source = replacement.source {
+                return Resolution(url: source.url, unblock: source,
+                                  attemptedSources: replacement.attemptedSources, failure: failure)
+            }
+            return Resolution(url: nil, data: nil,
+                              attemptedSources: replacement.attemptedSources, failure: failure)
+        }
 
         // 官方：the track's own platform first; on failure, other platforms'
         // official streams when cross-platform fallback is on. Imported

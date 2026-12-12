@@ -22,6 +22,12 @@ struct PlatformLoginSheet: View {
     @State private var isWaiting = false
 
     var body: some View {
+        if provider.isCatalogOnly {
+            // Defensive: catalog-only platforms have no account to log in to.
+            Text("Apple Music 无需登录，目录可直接浏览，播放通过其他音源解析。")
+                .font(Theme.Typography.caption).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center).padding()
+        } else {
         VStack(spacing: Theme.Spacing.section) {
             if provider == .qq {
                 Picker("扫码方式", selection: $qqChannel) {
@@ -59,6 +65,7 @@ struct PlatformLoginSheet: View {
                 QishuiSecurityVerificationView(webView: web, onCancel: { qishuiAuth.cancelVerification() })
             }
         }
+        }
     }
     /// The QR a poll or wait loop is attached to; kept across app switches so
     /// returning from the official app resumes the same code instead of a new one.
@@ -87,6 +94,7 @@ struct PlatformLoginSheet: View {
     }
 
     private func login() async {
+        guard !provider.isCatalogOnly else { return }
         let resume = pending != nil
         if !resume {
             pending = nil

@@ -203,6 +203,9 @@ extension Track {
         if song.source == .kugou, let hash = song.kugouHash { return URL(string: "https://www.kugou.com/song/#hash=\(hash)") }
         // Bodian serves Kuwo's catalog under the same music ids.
         if song.source == .bodian, let id = song.bodian?.musicID { return URL(string: "https://www.kuwo.cn/play_detail/\(id)") }
+        if song.source == .appleMusic, let reference = song.appleMusic {
+            return URL(string: "https://music.apple.com/\(reference.storefront)/song/\(reference.catalogID)")
+        }
         return nil
     }
 }

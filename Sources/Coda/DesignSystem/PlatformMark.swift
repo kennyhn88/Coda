@@ -98,6 +98,20 @@ struct PlatformGlyph: Shape {
             glyph.line(9.5, 13.25)
             glyph.curve(9.5, 12.75, 9.9, 12.5, 10.3, 12.75)
             glyph.closeSubpath()
+        case .appleMusic:
+            // A plain eighth note, drawn for this mark rather than traced.
+            glyph.move(15.5, 3.5)
+            glyph.line(15.5, 15.2)
+            glyph.curve(15.5, 17.4, 13.8, 19.2, 11.6, 19.2)
+            glyph.curve(9.4, 19.2, 7.7, 17.6, 7.7, 15.6)
+            glyph.curve(7.7, 13.6, 9.4, 12.1, 11.6, 12.1)
+            glyph.curve(13.2, 12.1, 14.5, 12.9, 15.5, 14.1)
+            glyph = glyph.strokedPath(line)
+            var flag = Path()
+            flag.move(15.5, 3.5)
+            flag.curve(17.6, 4.2, 19.2, 6.0, 19.6, 8.6)
+            flag.curve(17.9, 7.2, 16.6, 6.6, 15.5, 6.4)
+            glyph.addPath(flag.strokedPath(line))
         }
         return glyph
     }

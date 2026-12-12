@@ -1030,6 +1030,7 @@ enum NeteaseAPI {
     static func newAlbums(area: String = "ALL", limit: Int = 30, offset: Int = 0) async throws -> [AlbumSummary] {
         if MusicProviderContext.shared.current == .qq { return try await PlatformMusicAPI.shared.qqNewAlbums(limit: limit, offset: offset) }
         if MusicProviderContext.shared.current == .kugou { return try await PlatformMusicAPI.shared.kugouNewAlbums(limit: limit, offset: offset) }
+        if MusicProviderContext.shared.current == .appleMusic { return try await PlatformMusicAPI.shared.appleNewAlbums(limit: limit, offset: offset) }
         try MusicProviderContext.shared.requireNetease()
         return try await eapi(NewAlbumsResponse.self, "/album/new",
                         ["area": area, "limit": limit, "offset": offset, "total": true]).albums

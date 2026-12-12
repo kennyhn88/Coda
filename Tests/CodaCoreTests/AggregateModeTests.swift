@@ -36,8 +36,25 @@ import Testing
 
     @Test func savedOrderKeepsEveryPlatformOnce() {
         #expect(AggregateMode.normalized(["qq", "bodian", "qq", "unknown"])
-                == [.qq, .bodian, .netease, .kugou, .qishui])
+                == [.qq, .bodian, .netease, .kugou, .qishui, .appleMusic])
         #expect(AggregateMode.normalized([]) == MusicProvider.allCases)
+    }
+
+    @Test func appleMusicDefaultMigrationRunsOnce() {
+        let migrated = AggregateMode.appleMusicDefault(
+            order: [.qq, .netease, .kugou, .qishui, .bodian, .appleMusic],
+            guestProviders: [.qq], disabledProviders: [.appleMusic, .kugou], applied: false)
+        #expect(migrated.order.first == .appleMusic)
+        #expect(migrated.order.count == MusicProvider.allCases.count)
+        #expect(migrated.guestProviders == [.qq, .appleMusic])
+        #expect(migrated.disabledProviders == [.kugou])
+        #expect(migrated.applied)
+        // Once applied, the user's own arrangement stands.
+        let again = AggregateMode.appleMusicDefault(
+            order: [.qq, .appleMusic], guestProviders: [], disabledProviders: [.appleMusic], applied: true)
+        #expect(again.order == [.qq, .appleMusic])
+        #expect(again.guestProviders.isEmpty)
+        #expect(again.disabledProviders == [.appleMusic])
     }
 
     @Test func listeningModesAreKeptPerAccount() throws {

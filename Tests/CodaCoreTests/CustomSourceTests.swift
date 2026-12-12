@@ -245,6 +245,9 @@ struct CustomSourceTests {
         let declared: LXScriptRuntime.Capabilities = ["wy": [], "tx": [], "kg": [], "kw": []]
         #expect(CustomUnblockSource.platforms(for: .qq, declared: declared) == ["tx", "wy", "kg"])
         #expect(CustomUnblockSource.platforms(for: .qishui, declared: declared) == ["wy", "tx", "kg"])
+        // Catalog-only Apple Music searches the same three, own platform first never.
+        #expect(CustomUnblockSource.platforms(for: .appleMusic, declared: declared) == ["wy", "tx", "kg"])
+        #expect(AudioSourceID(platform: .appleMusic) == nil)
         #expect(CustomUnblockSource.platforms(for: .netease, declared: ["kg": []]) == ["kg"])
     }
 

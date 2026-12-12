@@ -9,14 +9,14 @@ enum AudioSourceID: String, CaseIterable, Hashable, Sendable {
     case kugou
     case qishui
 
-    /// Bodian has no unblock source of its own.
+    /// Bodian and catalog-only Apple Music have no unblock source of their own.
     init?(platform: MusicProvider) {
         switch platform {
         case .netease: self = .netease
         case .qq: self = .qq
         case .kugou: self = .kugou
         case .qishui: self = .qishui
-        case .bodian: return nil
+        case .bodian, .appleMusic: return nil
         }
     }
 
@@ -88,6 +88,8 @@ struct UnblockQuery: Sendable, Hashable {
     var kugouAlbumAudioID: String? = nil
     /// Bodian serves Kuwo's catalog under the same music IDs.
     var kuwoID: String? = nil
+    /// ISRC from the catalog (Apple Music), for sources that match on it.
+    var isrc: String? = nil
 
     init(track: Track) {
         let platform = track.platformSong.map { MusicProvider(rawValue: $0.source.rawValue) ?? .netease } ?? .netease
@@ -104,6 +106,7 @@ struct UnblockQuery: Sendable, Hashable {
             kugouHash = song.kugouHash
             kugouAlbumAudioID = song.kugouAlbumAudioId
             kuwoID = song.bodian?.musicID
+            isrc = song.appleMusic?.isrc
         }
     }
 

@@ -175,7 +175,7 @@ struct CustomUnblockSource: UnblockSource {
         case .qq: "tx"
         case .kugou: "kg"
         case .bodian: "kw"
-        case .qishui: nil
+        case .qishui, .appleMusic: nil
         }
         let order = (own.map { [$0] } ?? []) + searchablePlatforms.filter { $0 != own }
         return order.filter { declared[$0] != nil }
@@ -220,6 +220,7 @@ struct CustomUnblockSource: UnblockSource {
             "_types": [:] as [String: Any],
             "typeUrl": [:] as [String: Any],
         ]
+        if let isrc = query.isrc, !isrc.isEmpty { info["isrc"] = isrc }
         switch platform {
         case "wy":
             guard let id = try await NeteaseSongLookup.shared.songID(for: query) else { return nil }

@@ -380,6 +380,7 @@ final class SettingsManager: ObservableObject {
         static let cellularHighestQuality = "settings.cellularHighestQuality"
         static let preferAtmos = "settings.preferAtmos"
         static let qishuiGear = "settings.qishuiGear"
+        static let appleMusicStorefront = "settings.appleMusicStorefront"
         static let audioEffect = "settings.audioEffect"
         static let speakerEnhancement = "settings.speakerEnhancement"
         static let downloadQuality = "settings.downloadQuality"
@@ -474,6 +475,14 @@ final class SettingsManager: ObservableObject {
     /// unified official/third-party quality preferences.
     @Published var qishuiGear: QishuiGear {
         didSet { UserDefaults.standard.set(qishuiGear.rawValue, forKey: Keys.qishuiGear) }
+    }
+
+    /// Apple Music catalog storefront; changing it refreshes aggregated panels.
+    @Published var appleMusicStorefront: String {
+        didSet {
+            UserDefaults.standard.set(appleMusicStorefront, forKey: Keys.appleMusicStorefront)
+            AggregateMode.shared.invalidate()
+        }
     }
 
     /// 音效 preset applied by the AVPlayer DSP tap (iOS).
@@ -812,6 +821,7 @@ final class SettingsManager: ObservableObject {
         cellularHighestQuality = defaults.bool(forKey: Keys.cellularHighestQuality)
         preferAtmos = defaults.bool(forKey: Keys.preferAtmos)
         qishuiGear = defaults.string(forKey: Keys.qishuiGear).flatMap(QishuiGear.init) ?? .auto
+        appleMusicStorefront = AppleMusicAPI.normalizeStorefront(defaults.string(forKey: Keys.appleMusicStorefront))
         audioEffect = defaults.string(forKey: Keys.audioEffect)
             .flatMap(AudioEffectPreset.init) ?? .none
         speakerEnhancement = defaults.bool(forKey: Keys.speakerEnhancement)

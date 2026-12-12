@@ -33,12 +33,43 @@ final class AggregateMode: ObservableObject {
     private static let disabledKey = "music.aggregate.disabledProviders"
     private static let orderKey = "music.aggregate.providerOrder"
     private static let guestKey = "music.aggregate.guestProviders"
+    static let appleMusicDefaultKey = "music.aggregate.appleMusicDefaultApplied"
     private let defaults = UserDefaults.standard
 
     private init() {
-        disabledProviders = Set((defaults.stringArray(forKey: Self.disabledKey) ?? []).compactMap(MusicProvider.init(rawValue:)))
-        guestProviders = Set((defaults.stringArray(forKey: Self.guestKey) ?? []).compactMap(MusicProvider.init(rawValue:)))
-        order = Self.normalized(defaults.stringArray(forKey: Self.orderKey) ?? [])
+        let savedDisabled = Set((defaults.stringArray(forKey: Self.disabledKey) ?? []).compactMap(MusicProvider.init(rawValue:)))
+        let savedGuests = Set((defaults.stringArray(forKey: Self.guestKey) ?? []).compactMap(MusicProvider.init(rawValue:)))
+        let savedOrder = Self.normalized(defaults.stringArray(forKey: Self.orderKey) ?? [])
+        let migrated = Self.appleMusicDefault(order: savedOrder, guestProviders: savedGuests,
+                                              disabledProviders: savedDisabled,
+                                              applied: defaults.bool(forKey: Self.appleMusicDefaultKey))
+        disabledProviders = migrated.disabledProviders
+        guestProviders = migrated.guestProviders
+        order = migrated.order
+        if migrated.applied && !defaults.bool(forKey: Self.appleMusicDefaultKey) {
+            defaults.set(migrated.order.map(\.rawValue), forKey: Self.orderKey)
+            defaults.set(migrated.guestProviders.map(\.rawValue).sorted(), forKey: Self.guestKey)
+            defaults.set(migrated.disabledProviders.map(\.rawValue).sorted(), forKey: Self.disabledKey)
+            defaults.set(true, forKey: Self.appleMusicDefaultKey)
+        }
+    }
+
+    /// One-time default: Apple Music browses first, as a guest, enabled.
+    /// Runs once; afterwards the user's order and toggles are theirs alone.
+    nonisolated static func appleMusicDefault(order: [MusicProvider],
+                                              guestProviders: Set<MusicProvider>,
+                                              disabledProviders: Set<MusicProvider>,
+                                              applied: Bool)
+        -> (order: [MusicProvider], guestProviders: Set<MusicProvider>,
+            disabledProviders: Set<MusicProvider>, applied: Bool) {
+        guard !applied else { return (order, guestProviders, disabledProviders, true) }
+        var nextOrder = order.filter { $0 != .appleMusic }
+        nextOrder.insert(.appleMusic, at: 0)
+        var guests = guestProviders
+        guests.insert(.appleMusic)
+        var disabled = disabledProviders
+        disabled.remove(.appleMusic)
+        return (nextOrder, guests, disabled, true)
     }
 
     /// Saved order first; platforms added later go to the end.
