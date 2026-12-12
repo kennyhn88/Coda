@@ -1,0 +1,63 @@
+name: Build unsigned IPA
+
+# Manual unsigned iOS build for sideload testing (sign before installing,
+# e.g. AltStore / Sideloadly / TrollStore or a developer account).
+# CI (ci.yml) stays verification-only and produces no installable package.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-unsigned-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Same pinned Xcode as ci.yml / release.yml.
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+
+jobs:
+  build-ios-unsigned:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check pinned Xcode
+        run: |
+          [ -d "$DEVELOPER_DIR" ] || { echo "Pinned Xcode not on this runner: $DEVELOPER_DIR" >&2; exit 1; }
+          xcodebuild -version
+          swift --version
+
+      - name: Build iOS app (unsigned)
+        run: |
+          xcodebuild \
+            -workspace ios/CodaIOS.xcworkspace \
+            -scheme CodaIOS \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            DEVELOPMENT_TEAM= \
+            build
+
+      - name: Package IPA
+        run: |
+          APP="build/DerivedData/Build/Products/Release-iphoneos/CodaIOS.app"
+          [ -d "$APP" ] || { echo "Built app not found: $APP" >&2; find build/DerivedData/Build/Products -maxdepth 2 -name '*.app' >&2; exit 1; }
+          rm -rf build/Payload build/Coda-iOS-unsigned.ipa
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/
+          (cd build && zip -qry Coda-iOS-unsigned.ipa Payload)
+          ls -lh build/Coda-iOS-unsigned.ipa
+          shasum -a 256 build/Coda-iOS-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Coda-ios-unsigned-${{ github.run_number }}
+          path: build/Coda-iOS-unsigned.ipa
+          retention-days: 14
