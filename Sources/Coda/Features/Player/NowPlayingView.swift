@@ -1394,9 +1394,10 @@ struct NowPlayingView: View {
         iPadRegularLayout(size: size)
     }
 
-    #if os(macOS)
-    /// Compact (single-column) Mac player: tap the big cover for lyrics,
-    /// tap the small header cover to come back — same as iOS portrait.
+    /// Compact (single-column) player: tap the big cover for lyrics,
+    /// tap the small header cover to come back. Used by the Mac compact
+    /// layout; compiled on iOS too because compactLayout itself is not
+    /// platform-gated.
     private func toggleCompactArtwork(expanded: Bool) {
         withAnimation(reducePlayerMotion ? nil : .spring(response: 0.45, dampingFraction: 0.86)) {
             if expanded {
@@ -1408,7 +1409,6 @@ struct NowPlayingView: View {
             }
         }
     }
-    #endif
 
     private func compactLayout(size: CGSize) -> some View {
         let width = max(0, min(size.width - 64, 420))

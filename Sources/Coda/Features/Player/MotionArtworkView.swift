@@ -122,11 +122,19 @@ private struct MotionArtworkLayerView: MotionRepresentable {
             player.automaticallyWaitsToMinimizeStalling = false
             let layer = AVPlayerLayer(player: player)
             layer.videoGravity = .resizeAspectFill
+            #if os(macOS)
+            // CALayer.autoresizingMask is AppKit-only; on iOS the host
+            // view's layoutSubviews keeps the layer sized via onLayout.
             layer.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+            #endif
             layer.opacity = 0
             if let host {
                 layer.frame = host.bounds
+                #if os(iOS)
+                host.layer.addSublayer(layer)
+                #else
                 host.layer?.addSublayer(layer)
+                #endif
             }
             self.player = player
             playerLayer = layer

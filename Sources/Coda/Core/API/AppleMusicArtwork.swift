@@ -204,11 +204,14 @@ extension AppleMusicAPI {
     }
 
     /// Same validation as the Android player: HTTPS HLS on Apple's CDN.
+    /// Motion artwork is served from mvod.itunes.apple.com, stills from
+    /// mzstatic — both must pass.
     nonisolated static func validatedMotionURL(_ value: String) -> URL? {
         guard value.count <= 4096, let url = URL(string: value),
               url.scheme?.lowercased() == "https",
               let host = url.host?.lowercased(),
-              host == "mzstatic.com" || host.hasSuffix(".mzstatic.com"),
+              host == "mzstatic.com" || host.hasSuffix(".mzstatic.com")
+                || host.hasSuffix(".itunes.apple.com"),
               url.path.lowercased().hasSuffix(".m3u8") else { return nil }
         return url
     }

@@ -91,7 +91,7 @@ struct LinnLP12SkinView: View {
                 // Layer 1: player.pag — glitter + desktop light/shadow,
                 // full scene, always playing while visible (Android).
                 PAGArtworkView(relativePath: "linn_lp12/player.pag",
-                               scaleMode: .zoom, isPlaying: true)
+                               scaleMode: PAGScaleModeZoom, isPlaying: true)
                     .frame(width: drawW, height: drawH)
                     .position(x: ox + drawW / 2, y: oy + drawH / 2)
                     .allowsHitTesting(false)
@@ -99,7 +99,7 @@ struct LinnLP12SkinView: View {
                 // Layer 2: album.pag — spinning platter with the static
                 // cover injected, playing only while playing (Android).
                 PAGArtworkView(relativePath: "linn_lp12/album.pag",
-                               scaleMode: .stretch, isPlaying: context.isPlaying,
+                               scaleMode: PAGScaleModeStretch, isPlaying: context.isPlaying,
                                coverImage: context.image)
                     .frame(width: albumW, height: albumH)
                     .position(x: albumX + albumW / 2, y: albumY + albumH / 2)

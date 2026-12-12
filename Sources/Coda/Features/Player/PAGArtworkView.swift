@@ -48,7 +48,7 @@ struct PAGArtworkView: UIViewRepresentable {
                 loadedPath = relativePath
                 injectedCoverID = nil
                 pagFile = SkinAssets.url(for: relativePath)
-                    .flatMap { PAGFile.load($0.path) }
+                    .flatMap { PAGFile.Load($0.path) }
                 if let pagFile {
                     view.setComposition(pagFile)
                 }
@@ -60,7 +60,7 @@ struct PAGArtworkView: UIViewRepresentable {
                     // Android centre-crops the cover to 300px before
                     // injecting; the PAG image layer scale mode does
                     // the equivalent fill here.
-                    if let pagImage = PAGImage.fromCGImage(cgImage) {
+                    if let pagImage = PAGImage.FromCGImage(cgImage) {
                         pagFile.replaceImage(0, data: pagImage)
                         _ = view.flush()
                     }
