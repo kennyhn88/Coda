@@ -61,6 +61,10 @@ struct NowPlayingView: View {
     #if os(iOS)
     // Restore the last explicit lyric/artwork choice across presentations and launches.
     @AppStorage("player.singleColumnLyricsVisible") private var showsSingleColumnLyrics = true
+    /// Player skin (默认/3D唱片/羽白/Linn LP12/全屏）, cycled by
+    /// long-pressing the cover; synced with the settings picker.
+    @AppStorage(PlayerSkin.storageKey) private var playerSkinRaw = PlayerSkin.default.rawValue
+    @State private var lastSkinLongPressAt: Date?
     @State private var loadedArtwork = CachedImageState()
     @State private var loadedArtworkColors: ArtworkColors = .fallback
     @State private var portraitLyricsEntrancePresented = true
@@ -568,6 +572,16 @@ struct NowPlayingView: View {
         .overlay {
             portraitSharedArtwork(expanded: showsArtwork, headerLeading: (width - contentWidth) / 2)
         }
+        .overlay(alignment: .bottom) {
+            // Linn/全屏 show the current lyric line above the controls,
+            // as on Android.
+            if showsArtwork, playerSkin == .linnLP12 || playerSkin == .fullscreen {
+                skinEmbeddedLyricLine
+                    .padding(.horizontal, 32)
+                    .padding(.bottom, portraitControlsHeight + iPadMetadataHeight + 28)
+                    .allowsHitTesting(false)
+            }
+        }
         .coordinateSpace(name: "NowPlayingPortraitArtwork")
         .onPreferenceChange(PortraitArtworkFrameKey.self) { frame in
             guard frame.width > 0, frame.height > 0,
@@ -583,6 +597,21 @@ struct NowPlayingView: View {
         .padding(.top, UIDevice.current.userInterfaceIdiom == .pad ? 64 : 34)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Skin scene (3D唱片/羽白/Linn LP12/全屏） full-bleed behind the
+        // track info and controls, above the fluid backdrop; crossfades
+        // on skin change like Android (~260ms).
+        .background {
+            if playerSkin != .default {
+                portraitSkinLayer
+                    .opacity(showsArtwork ? 1 : 0)
+                    .allowsHitTesting(showsArtwork)
+                    .accessibilityHidden(!showsArtwork)
+                    .animation(reducePlayerMotion ? nil : .easeInOut(duration: 0.26),
+                               value: playerSkin)
+                    .animation(reducePlayerMotion ? nil : .easeInOut(duration: 0.26),
+                               value: showsArtwork)
+            }
+        }
         .clipped()
         .onChange(of: contentPage) { page in
             if !showsArtwork { portraitPageBehindArtwork = page }
@@ -683,6 +712,11 @@ struct NowPlayingView: View {
                                       motionActive: motionArtworkActive)
                 .frame(width: displayedFrame.width, height: displayedFrame.height)
                 .position(x: displayedFrame.midX, y: displayedFrame.midY)
+                // A non-default skin owns the big-cover area; the shared
+                // cover only reappears as the small header cover.
+                .opacity(expanded && playerSkin != .default ? 0 : 1)
+                .animation(reducePlayerMotion ? nil : .easeInOut(duration: 0.26),
+                           value: playerSkin)
                 .animation(PortraitPageMotion.artwork(reduced: reducePlayerMotion), value: expanded)
                 .animation(reducePlayerMotion ? nil : PortraitPageMotion.smooth(duration: 0.48),
                            value: player.isPlaying)
@@ -697,17 +731,112 @@ struct NowPlayingView: View {
     /// row. The shared artwork overlay animates the size change.
     @ViewBuilder
     private func portraitArtworkLink(size: CGFloat, expanded: Bool) -> some View {
-        Button {
-            togglePortraitArtwork(expanded: expanded)
-        } label: {
+        if expanded && playerSkin != .default {
+            // The skin scene owns gestures in the big-cover area.
             Color.clear
                 .frame(width: size, height: size)
-                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        } else {
+            Button {
+                // A long-press that just cycled the skin must not also
+                // toggle into lyrics on release.
+                if let lastSkinLongPressAt,
+                   Date().timeIntervalSince(lastSkinLongPressAt) < 0.6 { return }
+                togglePortraitArtwork(expanded: expanded)
+            } label: {
+                Color.clear
+                    .frame(width: size, height: size)
+                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .noFocusRing()
+            .accessibilityLabel(expanded ? "显示歌词" : "显示大封面")
+            .accessibilityIdentifier(expanded ? "portraitLargeArtwork" : "portraitSmallArtwork")
+            // Long-press the big cover cycles skins (Android); the small
+            // header cover never cycles.
+            .simultaneousGesture(
+                LongPressGesture(minimumDuration: 0.45)
+                    .onEnded { _ in
+                        guard expanded else { return }
+                        lastSkinLongPressAt = Date()
+                        cyclePlayerSkin()
+                    }
+            )
         }
-        .buttonStyle(.plain)
-        .noFocusRing()
-        .accessibilityLabel(expanded ? "显示歌词" : "显示大封面")
-        .accessibilityIdentifier(expanded ? "portraitLargeArtwork" : "portraitSmallArtwork")
+    }
+
+    // MARK: - Player skins
+
+    private var playerSkin: PlayerSkin {
+        PlayerSkin(rawValue: playerSkinRaw) ?? .default
+    }
+
+    private func cyclePlayerSkin() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        withAnimation(reducePlayerMotion ? nil : .easeInOut(duration: 0.26)) {
+            playerSkinRaw = playerSkin.next.rawValue
+        }
+    }
+
+    private var skinContext: PlayerSkinContext {
+        PlayerSkinContext(
+            image: artworkImage,
+            motionURL: motionArtworkURL,
+            motionActive: motionArtworkActive,
+            isPlaying: player.isPlaying,
+            title: player.currentTrack?.name ?? "",
+            artist: player.currentTrack?.artistNames ?? "",
+            album: player.currentTrack?.album.name ?? "",
+            accent: colors.primary,
+            queue: player.queue,
+            currentTrackID: player.currentTrack?.id,
+            favoriteIDs: account.likedTrackIDs
+        )
+    }
+
+    private var skinCallbacks: PlayerSkinCallbacks {
+        PlayerSkinCallbacks(
+            onTapLyrics: { togglePortraitArtwork(expanded: true) },
+            onTogglePlay: { player.togglePlayPause() },
+            onLongPress: { cyclePlayerSkin() },
+            onSkipNext: { player.next() },
+            onSkipPrevious: { player.previous() },
+            onPlayTrack: { player.jumpTo($0) }
+        )
+    }
+
+    @ViewBuilder
+    private var portraitSkinLayer: some View {
+        switch playerSkin {
+        case .default:
+            Color.clear
+        case .disc3d:
+            Disc3DSkinView(context: skinContext, callbacks: skinCallbacks)
+        case .yubai:
+            YubaiSkinView(context: skinContext, callbacks: skinCallbacks)
+        case .linnLP12:
+            LinnLP12SkinView(context: skinContext, callbacks: skinCallbacks)
+        case .fullscreen:
+            FullscreenSkinView(context: skinContext, callbacks: skinCallbacks)
+        }
+    }
+
+    private var skinEmbeddedLyricLine: some View {
+        TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+            let text = player.lyrics.flatMap { lyrics -> String? in
+                guard let index = lyrics.activeIndex(at: player.progress),
+                      lyrics.lines.indices.contains(index) else { return nil }
+                return lyrics.lines[index].text
+            }
+            Text(text ?? "")
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(.white.opacity(0.92))
+                .shadow(color: .black.opacity(0.45), radius: 6, y: 1)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .opacity(text == nil ? 0 : 1)
+        }
     }
 
     private func togglePortraitArtwork(expanded: Bool) {
