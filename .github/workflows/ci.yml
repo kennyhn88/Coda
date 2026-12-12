@@ -32,7 +32,10 @@ jobs:
         run: swift build
 
       - name: Test
-        run: swift test
+        # Serial: running the full suite in parallel starves the cooperative
+        # pool on small runners and async tests hang (observed: 3 tests never
+        # finished, ~38 min of silence). Local runs stay parallel.
+        run: swift test --no-parallel
 
       # Same invocation as release.yml, minus signing / notarization: the
       # script's own ad-hoc signature is all an unsigned build gets.
