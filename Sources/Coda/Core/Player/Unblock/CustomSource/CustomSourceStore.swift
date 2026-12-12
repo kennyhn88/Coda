@@ -25,10 +25,15 @@ struct CustomSource: Codable, Identifiable, Hashable, Sendable {
 
 /// The user's imported audio sources: stored in Application Support, tried in
 /// list order before the built-in platforms. Scripts are evaluated only when a
-/// track needs them or the settings page is open.
+/// track needs them or the settings page is open. The shared store also seeds
+/// the bundled LX sources (`BundledSources`) enabled on first launch.
 @MainActor
 final class CustomSourceStore: ObservableObject {
-    static let shared = CustomSourceStore()
+    static let shared = CustomSourceStore(bundledScripts: { BundledSources.scripts() })
+
+    /// Set once the bundled sources have been seeded. Deleting or disabling a
+    /// seeded source afterwards is final: seeding never runs again.
+    static let bundledSeededKey = "customSources.bundledSeeded.v1"
 
     enum Status: Equatable {
         case idle
@@ -73,12 +78,56 @@ final class CustomSourceStore: ObservableObject {
     private var loading: [String: (token: UUID, task: Task<LXScriptRuntime.Capabilities, Error>)] = [:]
     private let fileURL: URL
 
-    init(fileURL: URL = CodaDirectories.applicationSupport("CustomSources").appendingPathComponent("sources.json")) {
+    /// - Parameters:
+    ///   - defaults: where the bundled-seeding flag lives.
+    ///   - bundledScripts: provider for the scripts to seed enabled on first
+    ///     launch, in order. `nil` (the default) disables seeding entirely,
+    ///     so plain `CustomSourceStore(fileURL:)` stores — tests, previews —
+    ///     never gain sources the caller did not ask for. Only `shared`
+    ///     passes the real bundled scripts. The provider is not called once
+    ///     the seeded flag is set.
+    init(fileURL: URL = CodaDirectories.applicationSupport("CustomSources").appendingPathComponent("sources.json"),
+         defaults: UserDefaults = .standard,
+         bundledScripts: (() -> [BundledScript])? = nil) {
         self.fileURL = fileURL
         if let data = try? Data(contentsOf: fileURL),
            let stored = try? JSONDecoder().decode([CustomSource].self, from: data) {
             sources = stored
         }
+        if let bundledScripts {
+            seedBundledSourcesIfNeeded(defaults: defaults, provider: bundledScripts)
+        }
+    }
+
+    /// First-launch seeding of the bundled sources: appended enabled, in
+    /// bundled order, after any sources the user already imported (manual
+    /// choices keep their priority and state). A bundled source whose name
+    /// is already present is skipped, never replaced. Scripts are stored
+    /// only — evaluation stays lazy, as with manual imports.
+    private func seedBundledSourcesIfNeeded(defaults: UserDefaults, provider: () -> [BundledScript]) {
+        guard !defaults.bool(forKey: Self.bundledSeededKey) else { return }
+        let bundled = provider()
+        // An empty result means the resource bundle is missing, not that
+        // there is nothing to seed: leave the flag unset so a fixed build
+        // can still seed on a later launch.
+        guard !bundled.isEmpty else {
+            Self.log.error("bundled sources missing; seeding deferred")
+            return
+        }
+        var seeded = 0
+        for item in bundled {
+            let headerName = Self.header(of: item.script)["name"].flatMap { $0.isEmpty ? nil : $0 }
+            let name = String((headerName ?? (item.fileName as NSString).deletingPathExtension).prefix(48))
+            guard !sources.contains(where: { $0.name == name }) else { continue }
+            if (try? upsert(script: item.script,
+                            fallbackName: (item.fileName as NSString).deletingPathExtension,
+                            sourceURL: nil,
+                            isEnabled: true)) != nil {
+                seeded += 1
+            }
+        }
+        defaults.set(true, forKey: Self.bundledSeededKey)
+        Self.log.info("seeded \(seeded) bundled custom sources")
     }
 
     var enabledSources: [CustomSource] { sources.filter(\.isEnabled) }
