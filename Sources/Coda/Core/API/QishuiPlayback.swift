@@ -32,7 +32,10 @@ extension QishuiMusicAPI {
 
         var level: AudioQuality {
             if let verifiedLevel { return verifiedLevel }
-            if AudioQualityCheck.isLossless(format) {
+            // Only trust the container tier once the header values are known;
+            // with sampleRate/bitDepth still 0 the gear name is the promise
+            // (hi_res ranks as hires until verification replaces it).
+            if AudioQualityCheck.isLossless(format), sampleRate > 0 || bitDepth > 0 {
                 return AudioQualityCheck.losslessTier(sampleRate: sampleRate, bitDepth: bitDepth)
             }
             // Qishui gear names (YinDuo's gear table): spatial 全景声,
